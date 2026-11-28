@@ -18,7 +18,7 @@ False
 
 import re
 from collections.abc import Mapping, Callable, Sequence
-from typing import Any, Union, Optional, Protocol
+from typing import Any, Union, Optional, NoReturn, Protocol
 
 from .utils import freeze
 
@@ -36,6 +36,13 @@ def _is_cacheable(cond: Any) -> bool:
     # A sub-query that is not cacheable has no hash to tell it apart from
     # other queries, so a query built on top of it can't be cached either
     return getattr(cond, 'is_cacheable', lambda: True)()
+
+
+def _notest(_: Mapping) -> NoReturn:
+    # Used to prevent empty queries from being evaluated. Defined at module
+    # level (instead of as a closure in ``Query.__init__``) so ``Query``
+    # objects stay picklable.
+    raise RuntimeError('Empty query was evaluated')
 
 
 class QueryLike(Protocol):
@@ -182,11 +189,8 @@ class Query(QueryInstance):
         self._path: tuple[Union[str, Callable], ...] = ()
 
         # Prevent empty queries to be evaluated
-        def notest(_):
-            raise RuntimeError('Empty query was evaluated')
-
         super().__init__(
-            test=notest,
+            test=_notest,
             hashval=(None,)
         )
 
@@ -197,6 +201,36 @@ class Query(QueryInstance):
         return super().__hash__()
 
     def __getattr__(self, item: str):
+        # Never intercept protocol lookups: ``copy``, ``pickle`` and
+        # ``copyreg`` probe objects for special methods like ``__copy__``,
+        # ``__deepcopy__`` or ``__setstate__`` and rely on getting an
+        # ``AttributeError`` to fall back to their default implementations.
+        # Returning a query path object for those names would make the
+        # protocols call the query instead of the method, breaking copying
+        # and unpickling of ``Query`` objects.
+        if item.startswith('__') and item.endswith('__'):
+            raise AttributeError(item)
+
+        # Instances created without running ``__init__`` (e.g. by
+        # ``copyreg.__newobj__`` while copying or unpickling) don't have
+        # the internal attributes yet. Accessing ``self._path`` below would
+        # re-enter ``__getattr__`` forever, so fail with the expected
+        # ``AttributeError`` instead of recursing.
+        if item in ('_path', '_test', '_hash') and item not in self.__dict__:
+            raise AttributeError(item)
+
+        return self._path_query(item)
+
+    def __getitem__(self, item: str):
+        # A different syntax for ``__getattr__``
+
+        # We build the path query directly (instead of going through
+        # ``__getattr__``) so the subscript syntax keeps working for any
+        # field name, including dunder-like and internal-looking ones that
+        # ``__getattr__`` refuses to intercept.
+        return self._path_query(item)
+
+    def _path_query(self, item: str) -> 'Query':
         # Generate a new query object with the new query path
         # We use type(self) to get the class of the current query in case
         # someone uses a subclass of ``Query``
@@ -209,17 +243,6 @@ class Query(QueryInstance):
         query._hash = ('path', query._path) if self.is_cacheable() else None
 
         return query
-
-    def __getitem__(self, item: str):
-        # A different syntax for ``__getattr__``
-
-        # We cannot call ``getattr(item)`` here as it would try to resolve
-        # the name as a method name first, only then call our ``__getattr__``
-        # method. By calling ``__getattr__`` directly, we make sure that
-        # calling e.g. ``Query()['test']`` will always generate a query for a
-        # document's ``test`` field instead of returning a reference to the
-        # ``Query.test`` method
-        return self.__getattr__(item)
 
     def _generate_test(
             self,
