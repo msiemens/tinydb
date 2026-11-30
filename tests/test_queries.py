@@ -3,6 +3,8 @@ import re
 import pytest
 
 from tinydb.queries import Query, where
+from tinydb import TinyDB
+from tinydb.storages import MemoryStorage
 
 
 def test_no_path():
@@ -430,6 +432,40 @@ def test_one_of():
     assert query({'key1': 'value 1'})
     assert query({'key1': 'value 2'})
     assert not query({'key1': 'value 3'})
+
+
+def test_one_of_generator():
+    # Regression test for issue #662: a generator must behave like the
+    # equivalent list instead of being consumed by the first non-matching
+    # document it is tested against.
+    docs = [{'v': 1}, {'v': 2}, {'v': 3}]
+    query = Query()
+
+    expected = [False, True, True]
+
+    # Control: the list form works
+    assert [query.v.one_of([2, 3])(doc) for doc in docs] == expected
+
+    # The generator form must produce the same results, even though the
+    # first (non-matching) document fully consumes the generator
+    assert [query.v.one_of(x for x in [2, 3])(doc) for doc in docs] == expected
+
+    # The same query object must also stay usable across tables/documents
+    gen_query = query.v.one_of(x for x in [2, 3])
+    assert [gen_query(doc) for doc in docs] == expected
+
+
+def test_one_of_generator_search():
+    # End-to-end: search() with a generator must match the list form
+    db = TinyDB(storage=MemoryStorage)
+    db.insert_multiple([{'v': 1}, {'v': 2}, {'v': 3}])
+
+    query = Query()
+    assert db.search(query.v.one_of(x for x in [2, 3])) == \
+        db.search(query.v.one_of([2, 3]))
+
+    assert [doc['v'] for doc in db.search(query.v.one_of(x for x in [2, 3]))] \
+        == [2, 3]
 
 
 def test_hash():
