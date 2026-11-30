@@ -232,3 +232,47 @@ def test_persist_empty_does_not_wipe_existing_data(tmpdir):
     assert len(table) == 1
     assert table.all() == [{'a': 1}]
     db.close()
+
+
+def test_failed_update_is_atomic(db):
+    """A failed update() must not modify stored data on any storage.
+
+    Before, the rollback only worked for storages that create fresh
+    objects on every read (JSONStorage). Storages keeping references
+    between reads (MemoryStorage, CachingMiddleware's cache) retained
+    whatever the updater had already modified.
+
+    See https://github.com/msiemens/tinydb/issues/663
+    """
+    from tinydb.operations import delete
+
+    db.truncate()
+    db.insert_multiple([{'a': 1, 'tag': 'x'}, {'tag': 'y'},
+                        {'a': 3, 'tag': 'z'}])
+
+    with pytest.raises(KeyError):
+        # Fails on the second document, after the first was modified
+        db.update(delete('a'))
+
+    assert db.all() == [{'a': 1, 'tag': 'x'},
+                        {'tag': 'y'},
+                        {'a': 3, 'tag': 'z'}]
+
+
+def test_failed_update_with_doc_ids_is_atomic(db):
+    """An update(doc_ids=...) interrupted by a raising callable is atomic.
+
+    See https://github.com/msiemens/tinydb/issues/663
+    """
+    db.truncate()
+    db.insert_multiple([{'n': 1}, {'n': 2}])
+
+    def broken(doc):
+        if doc['n'] == 2:
+            raise RuntimeError('update failed')
+        doc['n'] = 99
+
+    with pytest.raises(RuntimeError):
+        db.update(broken, doc_ids=[1, 2])
+
+    assert db.all() == [{'n': 1}, {'n': 2}]
