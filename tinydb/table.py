@@ -462,7 +462,7 @@ class Table:
             # (see issue #591). The list of *actually* updated IDs is
             # determined inside the updater so it reflects the table state at
             # write time.
-            requested_ids = list(doc_ids)
+            requested_ids = self._normalize_doc_ids(doc_ids)
             updated_ids: list[int] = []
 
             def updater(table: dict):
@@ -645,7 +645,7 @@ class Table:
             # ``get(doc_ids=...)`` (see issue #591). The list of *actually*
             # removed IDs is determined inside the updater so it reflects the
             # table state at write time.
-            requested_ids = list(doc_ids)
+            requested_ids = self._normalize_doc_ids(doc_ids)
             removed_ids: list[int] = []
 
             def updater(table: dict):
@@ -740,6 +740,25 @@ class Table:
         for doc_id, doc in self._read_table().items():
             # Convert documents to the document class
             yield self.document_class(doc, self.document_id_class(doc_id))
+
+    def _normalize_doc_ids(self, doc_ids: Iterable[int]) -> list[int]:
+        """
+        Convert document IDs to ``document_id_class`` instances.
+
+        ``Table.get`` accepts IDs in whatever form the storage uses for its
+        keys (strings in the case of the JSON format), so ``update`` and
+        ``remove`` accept the same forms instead of silently skipping them
+        (see issue #639). IDs that can't be converted match nothing, just
+        like in ``get``.
+        """
+        normalized = []
+        for doc_id in doc_ids:
+            try:
+                normalized.append(self.document_id_class(doc_id))
+            except (TypeError, ValueError):
+                pass
+
+        return normalized
 
     def _get_next_id(self):
         """
