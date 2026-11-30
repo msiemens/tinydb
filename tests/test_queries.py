@@ -432,6 +432,33 @@ def test_one_of():
     assert not query({'key1': 'value 3'})
 
 
+def test_one_of_generator():
+    # A generator must behave like the list it yields: evaluating the same
+    # query repeatedly has to keep matching, no matter the order of the
+    # tested values
+    query = Query().key1.one_of(x for x in ['value 1', 'value 2'])
+    assert query({'key1': 'value 1'})
+    assert query({'key1': 'value 2'})
+    assert query({'key1': 'value 1'})
+    assert not query({'key1': 'value 3'})
+
+    # Same for the reversed order: the generator must not be consumed by
+    # the first evaluation
+    query = Query().key1.one_of(x for x in ['value 1', 'value 2'])
+    assert query({'key1': 'value 2'})
+    assert query({'key1': 'value 1'})
+
+
+def test_one_of_list_not_affected_by_caller_mutation():
+    # Mutating the caller's list after building the query must not change
+    # what the query matches (the hash is frozen at build time)
+    items = ['value 1', 'value 2']
+    query = Query().key1.one_of(items)
+    items.append('value 3')
+    assert query({'key1': 'value 1'})
+    assert not query({'key1': 'value 3'})
+
+
 def test_hash():
     d = {
         Query().key1 == 2: True,
