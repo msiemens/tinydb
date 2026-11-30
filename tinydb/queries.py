@@ -488,6 +488,12 @@ class Query(QueryInstance):
 
         :param items: The list of items to check with
         """
+        # Materialize the items so a generator isn't consumed by the first
+        # non-matching document it is tested against (see issue #662).
+        # This also gives the query a content-based hash so identical
+        # items yield identical queries.
+        items = tuple(items)
+
         return self._generate_test(
             lambda value: value in items,
             ('one_of', self._path, freeze(items))
