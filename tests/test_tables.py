@@ -130,6 +130,22 @@ def test_query_cache_with_uncacheable_subquery(db):
     assert len(table._query_cache) == 0
 
 
+def test_one_of_generator_survives_cache_clear(db):
+    table = db.table('table')
+    table.insert({'val': 1})
+    table.insert({'val': 2})
+    table.insert({'val': 3})
+
+    # A generator used to be consumed by the first search, so after the
+    # query cache was cleared (here by inserting) the same query silently
+    # matched nothing
+    query = where('val').one_of(x for x in [1, 2])
+    assert table.search(query) == [{'val': 1}, {'val': 2}]
+
+    table.insert({'val': 4})
+    assert table.search(query) == [{'val': 1}, {'val': 2}]
+
+
 def test_zero_cache_size(db):
     table = db.table('table3', cache_size=0)
     query = where('int') == 1
