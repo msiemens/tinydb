@@ -232,3 +232,22 @@ def test_persist_empty_does_not_wipe_existing_data(tmpdir):
     assert len(table) == 1
     assert table.all() == [{'a': 1}]
     db.close()
+
+
+def test_update_remove_with_string_doc_ids(db):
+    """String document IDs work in update()/remove() like in get().
+
+    See https://github.com/msiemens/tinydb/issues/639
+    """
+    # get() accepts string IDs, so update()/remove() must accept them, too
+    assert db.get(doc_id='1') is not None
+
+    assert db.update({'int': 2}, doc_ids=['1']) == [1]
+    assert db.get(doc_id=1)['int'] == 2
+
+    assert db.remove(doc_ids=['2']) == [2]
+    assert db.get(doc_id=2) is None
+
+    # IDs that can't be converted match nothing, as in get()
+    assert db.update({'int': 3}, doc_ids=['nope']) == []
+    assert db.remove(doc_ids=['nope']) == []
