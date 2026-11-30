@@ -4,6 +4,7 @@ data in TinyDB.
 """
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
+from copy import deepcopy
 from typing import (
     NoReturn,
     Optional,
@@ -827,16 +828,18 @@ class Table:
             # The table does not exist yet, so it is empty
             raw_table = {}
 
-        # Convert the document IDs to the document ID class.
-        # This is required as the rest of TinyDB expects the document IDs
-        # to be an instance of ``self.document_id_class`` but the storage
-        # might convert dict keys to strings.
+        # Perform the table update operation on a copy of the data. If
+        # the updater raises, this leaves the stored data untouched
+        # instead of partially modified (see issue #663). Before, this
+        # rollback only worked for storages that create fresh objects on
+        # every read like JSONStorage; storages that keep references
+        # between reads (MemoryStorage, CachingMiddleware's cache)
+        # retained whatever the updater had already modified.
         table = {
-            self.document_id_class(doc_id): doc
+            self.document_id_class(doc_id): deepcopy(doc)
             for doc_id, doc in raw_table.items()
         }
 
-        # Perform the table update operation
         updater(table)
 
         # Convert the document IDs back to strings.

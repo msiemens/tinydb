@@ -121,3 +121,25 @@ def test_caching_rejects_use_after_close(tmpdir):
 
     with TinyDB(path, storage=CachingMiddleware(JSONStorage)) as reopened:
         assert reopened.all() == [{'key': 'value'}]
+
+
+def test_failed_update_not_flushed_to_disk(tmpdir):
+    """A failed update must not reach the JSON file via the write cache.
+
+    See https://github.com/msiemens/tinydb/issues/663
+    """
+    from tinydb.operations import delete
+
+    path = str(tmpdir.join('db.json'))
+    db = TinyDB(path, storage=CachingMiddleware(JSONStorage))
+    db.insert_multiple([{'a': 1, 'tag': 'x'}, {'tag': 'y'}])
+    try:
+        # Fails on the second document, after the first was modified
+        with pytest.raises(KeyError):
+            db.update(delete('a'))
+    finally:
+        db.close()
+
+    db = TinyDB(path)
+    assert db.all() == [{'a': 1, 'tag': 'x'}, {'tag': 'y'}]
+    db.close()
