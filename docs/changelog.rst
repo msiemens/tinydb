@@ -19,6 +19,61 @@ see `semver.org <http://semver.org/>`_
           syntax (``Query()['some']['nested']['field']``) that will
           not break even when new methods are added to the ``Query`` API.
 
+unreleased
+^^^^^^^^^^
+
+- **Drop official support for Python 3.10**. Python 3.10 has reached its
+  official End of Life (October 2026). TinyDB now requires Python 3.11
+  or later
+- Feature: Add official support for Python 3.15
+- Feature: Make ``Query`` objects copyable (``copy.copy``/``copy.deepcopy``)
+  and picklable
+  (see `issue 659 <https://github.com/msiemens/tinydb/issues/659>`_).
+  **Note**: Accessing a field whose name starts and ends with double
+  underscores using the property access syntax (e.g. ``Query().__foo__``)
+  no longer works. Use the dict access syntax (``Query()['__foo__']``)
+  instead
+- Fix: Accept document IDs in string form (e.g. ``'1'``) in
+  ``Table.update(doc_ids=...)`` and ``Table.remove(doc_ids=...)`` like
+  ``Table.get`` does. IDs that can't be converted to a document ID are
+  skipped like missing IDs
+  (see `issue 639 <https://github.com/msiemens/tinydb/issues/639>`_).
+- Fix: Don't skip document IDs after a failed insert
+  (see `issue 657 <https://github.com/msiemens/tinydb/issues/657>`_).
+- Fix: Don't reuse document IDs when ``Table.insert_multiple`` is called
+  with a mix of ``Document`` instances and plain dicts
+  (see `issue 629 <https://github.com/msiemens/tinydb/issues/629>`_).
+- Fix: Make ``Query.one_of`` work with generators. Previously a generator
+  was consumed by the first document tested against it
+  (see `issue 662 <https://github.com/msiemens/tinydb/issues/662>`_).
+- Fix: Don't treat strings and bytes as sequences in ``Query.any`` and
+  ``Query.all``
+  (see `issue 638 <https://github.com/msiemens/tinydb/issues/638>`_).
+- Fix: Include the regex flags in the query cache key of
+  ``Query.matches`` and ``Query.search``
+  (see `issue 637 <https://github.com/msiemens/tinydb/issues/637>`_).
+- Fix: Include the query path in the query cache key of
+  ``Query.fragment``
+  (see `pull request 650 <https://github.com/msiemens/tinydb/pull/650>`_).
+- Fix: Don't cache ``Query.any`` and ``Query.all`` queries built on an
+  uncacheable sub-query
+  (see `pull request 651 <https://github.com/msiemens/tinydb/pull/651>`_).
+- Fix: Don't wipe existing table data when opening a table with
+  ``persist_empty=True``
+  (see `issue 636 <https://github.com/msiemens/tinydb/issues/636>`_).
+- Fix: Reject reads and writes on a closed ``CachingMiddleware`` instead
+  of silently serving and modifying the in-memory cache
+  (see `issue 631 <https://github.com/msiemens/tinydb/issues/631>`_).
+- Fix: Correctly handle ``None`` values stored in ``LRUCache``
+  (see `issue 632 <https://github.com/msiemens/tinydb/issues/632>`_).
+- Improvement: Align documentation and type hints with the runtime
+  behavior
+  (see `issue 630 <https://github.com/msiemens/tinydb/issues/630>`_).
+- Documentation: Document that search results share their documents with
+  the query cache, explain how to move documents between databases, add
+  an architecture overview to the API reference and note that updates are
+  not transactional.
+
 v4.9.0 (2026-08-06)
 ^^^^^^^^^^^^^^^^^^^
 
