@@ -326,6 +326,14 @@ Of course you also can write your own operations:
 ...
 >>> db.update(your_operation(arguments), query)
 
+.. note::
+    Updates are not transactional. If an operation raises an exception
+    while updating multiple documents, the documents that have already been
+    modified may stay modified, depending on the storage that is used
+    (e.g. with ``MemoryStorage`` or ``CachingMiddleware``). If you need
+    atomic writes, have a look at the
+    `tinyrecord <https://github.com/eugene-eeo/tinyrecord>`_ extension.
+
 In order to perform multiple update operations at once, you can use the
 ``update_multiple`` method like this:
 
