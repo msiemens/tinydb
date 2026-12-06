@@ -1,3 +1,5 @@
+import copy
+import pickle
 import re
 
 import pytest
@@ -564,3 +566,44 @@ def test_get_item():
 
     assert query({'test': 1})
     assert not query({'test': 0})
+
+
+def test_query_copy():
+    query = Query().value
+    copied = copy.copy(query)
+
+    assert copied is not query
+    assert isinstance(copied, Query)
+    assert copied._path == ('value',)
+    assert (copied == 5)({'value': 5})
+    assert not (copied == 5)({'value': 6})
+
+
+def test_query_deepcopy():
+    query = Query().value.nested
+    copied = copy.deepcopy(query)
+
+    assert copied is not query
+    assert isinstance(copied, Query)
+    assert copied._path == ('value', 'nested')
+    assert (copied == 5)({'value': {'nested': 5}})
+    assert not (copied == 5)({'value': {'nested': 6}})
+
+
+def test_query_pickle_roundtrip():
+    query = Query().value
+    loaded = pickle.loads(pickle.dumps(query))
+
+    assert isinstance(loaded, Query)
+    assert loaded._path == ('value',)
+    assert (loaded == 5)({'value': 5})
+    assert not (loaded == 5)({'value': 6})
+
+
+def test_query_dunder_probe():
+    # ``copy``, ``pickle`` and friends probe objects for special methods
+    # like ``__deepcopy__`` or ``__setstate__`` and rely on getting an
+    # ``AttributeError`` to fall back to their default implementations.
+    # ``__getattr__`` used to return a query path object for those names.
+    assert not hasattr(Query().value, '__deepcopy__')
+    assert not hasattr(Query().value, '__setstate__')
