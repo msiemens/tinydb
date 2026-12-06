@@ -855,50 +855,50 @@ class Table:
         document class, as the table data will *not* be returned to the user.
         """
 
-        tables = self._storage.read()
-
-        if tables is None:
-            # The database is empty
-            tables = {}
-
+        # Inserting a document computes the next document ID *before*
+        # the table update runs, so a failure anywhere in this method
+        # (the updater, or converting and writing back the data) would
+        # leave the cached ID counter out of sync with the actual table
+        # contents. Reset it on any exception so the next insert derives
+        # the ID from the table's actual contents again (see issue #657).
         try:
-            raw_table = tables[self.name]
-        except KeyError:
-            # The table does not exist yet, so it is empty
-            raw_table = {}
+            tables = self._storage.read()
 
-        # Convert the document IDs to the document ID class.
-        # This is required as the rest of TinyDB expects the document IDs
-        # to be an instance of ``self.document_id_class`` but the storage
-        # might convert dict keys to strings.
-        table = {
-            self.document_id_class(doc_id): doc
-            for doc_id, doc in raw_table.items()
-        }
+            if tables is None:
+                # The database is empty
+                tables = {}
 
-        # Snapshot the ID counter so a failed operation doesn't leak
-        # state: if the updater raises, no documents are written to the
-        # storage, so the ID counter must be restored as if the operation
-        # never happened (see issue #657).
-        prev_next_id = self._next_id
+            try:
+                raw_table = tables[self.name]
+            except KeyError:
+                # The table does not exist yet, so it is empty
+                raw_table = {}
 
-        try:
+            # Convert the document IDs to the document ID class.
+            # This is required as the rest of TinyDB expects the document IDs
+            # to be an instance of ``self.document_id_class`` but the storage
+            # might convert dict keys to strings.
+            table = {
+                self.document_id_class(doc_id): doc
+                for doc_id, doc in raw_table.items()
+            }
+
             # Perform the table update operation
             updater(table)
+
+            # Convert the document IDs back to strings.
+            # This is required as some storages (most notably the JSON file
+            # format) don't support IDs other than strings.
+            tables[self.name] = {
+                str(doc_id): doc
+                for doc_id, doc in table.items()
+            }
+
+            # Write the newly updated data back to the storage
+            self._storage.write(tables)
         except BaseException:
-            self._next_id = prev_next_id
+            self._next_id = None
             raise
-
-        # Convert the document IDs back to strings.
-        # This is required as some storages (most notably the JSON file format)
-        # don't support IDs other than strings.
-        tables[self.name] = {
-            str(doc_id): doc
-            for doc_id, doc in table.items()
-        }
-
-        # Write the newly updated data back to the storage
-        self._storage.write(tables)
 
         # Clear the query cache, as the table contents have changed
         self.clear_cache()

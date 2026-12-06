@@ -155,6 +155,36 @@ def test_insert_multiple_duplicate_doc_id_rolls_back_id_counter(db: TinyDB):
     assert db.insert({'int': 2, 'char': 'z'}) == 1
 
 
+def test_insert_write_failure_resets_id_counter(tmp_path):
+    # See issue #657: when writing the updated table to the storage
+    # fails (e.g. because a document is not serializable), the ID
+    # counter must be reset so the next insert derives the ID from
+    # the table's actual contents again.
+    db = TinyDB(tmp_path / 'test.db', storage=JSONStorage)
+    db.drop_tables()
+
+    # A set is not JSON-serializable, so ``storage.write()`` fails
+    # *after* the document ID was already assigned
+    with pytest.raises(TypeError):
+        db.insert({'a': {1}})
+
+    assert db.all() == []
+    assert db.insert({'a': 1}) == 1
+
+
+def test_insert_multiple_write_failure_resets_id_counter(tmp_path):
+    # See issue #657: same as above, but for ``insert_multiple`` where
+    # the IDs for the whole batch are assigned before the write fails.
+    db = TinyDB(tmp_path / 'test.db', storage=JSONStorage)
+    db.drop_tables()
+
+    with pytest.raises(TypeError):
+        db.insert_multiple([{'a': 1}, {'b': {2}}])
+
+    assert db.all() == []
+    assert db.insert({'a': 1}) == 1
+
+
 def test_insert_multiple_mixed_document_and_dict(db: TinyDB):
     db.drop_tables()
 
