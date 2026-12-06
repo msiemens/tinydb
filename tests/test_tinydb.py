@@ -122,6 +122,69 @@ def test_insert_multiple_with_doc_ids(db: TinyDB):
         db.insert_multiple([Document({'int': 1, 'char': 'a'}, 12)])
 
 
+def test_insert_multiple_failure_rolls_back_id_counter(db: TinyDB):
+    # See issue #657: a failed batch insert rolls back all documents,
+    # but the ID counter state from the failed batch must not leak.
+    db.drop_tables()
+
+    def generator():
+        yield {'int': 1, 'char': 'a'}
+        yield {'int': 1, 'char': 'b'}
+        raise ValueError('boom')
+
+    with pytest.raises(ValueError):
+        db.insert_multiple(generator())
+
+    # All documents were rolled back
+    assert db.all() == []
+
+    # The next auto-assigned ID must reflect the actual table state
+    assert db.insert({'int': 2, 'char': 'z'}) == 1
+
+
+def test_insert_multiple_duplicate_doc_id_rolls_back_id_counter(db: TinyDB):
+    # See issue #657: a ValueError raised mid-batch (duplicate document ID)
+    # must roll back the ID counter along with the documents.
+    db.drop_tables()
+
+    with pytest.raises(ValueError):
+        db.insert_multiple([{'int': 1, 'char': 'a'},
+                            Document({'int': 1, 'char': 'b'}, 1)])
+
+    assert db.all() == []
+    assert db.insert({'int': 2, 'char': 'z'}) == 1
+
+
+def test_insert_write_failure_resets_id_counter(tmp_path):
+    # See issue #657: when writing the updated table to the storage
+    # fails (e.g. because a document is not serializable), the ID
+    # counter must be reset so the next insert derives the ID from
+    # the table's actual contents again.
+    db = TinyDB(tmp_path / 'test.db', storage=JSONStorage)
+    db.drop_tables()
+
+    # A set is not JSON-serializable, so ``storage.write()`` fails
+    # *after* the document ID was already assigned
+    with pytest.raises(TypeError):
+        db.insert({'a': {1}})
+
+    assert db.all() == []
+    assert db.insert({'a': 1}) == 1
+
+
+def test_insert_multiple_write_failure_resets_id_counter(tmp_path):
+    # See issue #657: same as above, but for ``insert_multiple`` where
+    # the IDs for the whole batch are assigned before the write fails.
+    db = TinyDB(tmp_path / 'test.db', storage=JSONStorage)
+    db.drop_tables()
+
+    with pytest.raises(TypeError):
+        db.insert_multiple([{'a': 1}, {'b': {2}}])
+
+    assert db.all() == []
+    assert db.insert({'a': 1}) == 1
+
+
 def test_insert_multiple_mixed_document_and_dict(db: TinyDB):
     db.drop_tables()
 
