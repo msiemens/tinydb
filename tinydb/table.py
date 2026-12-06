@@ -505,8 +505,8 @@ class Table:
 
             def updater(table: dict):
                 # Filter to IDs that exist *before* performing any updates,
-                # so the operation is atomic: either every existing target is
-                # updated, or none is.
+                # so a missing ID is skipped instead of raising a KeyError
+                # after some documents were already updated (see #591).
                 updated_ids.extend(
                     doc_id for doc_id in requested_ids if doc_id in table
                 )
@@ -690,8 +690,8 @@ class Table:
 
             def updater(table: dict):
                 # Filter to IDs that exist *before* performing any removals,
-                # so the operation is atomic: either every existing target is
-                # removed, or none is.
+                # so a missing ID is skipped instead of raising a KeyError
+                # after some documents were already removed (see #591).
                 removed_ids.extend(
                     doc_id for doc_id in requested_ids if doc_id in table
                 )
