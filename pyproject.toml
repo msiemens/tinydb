@@ -43,7 +43,8 @@ dev = [
     "pytest-cov~=7.0",
     "pycodestyle~=2.10",
     "sphinx~=8.1",
-    "coveralls~=4.0",
+    # coveralls depends on pydantic-core, which can't be built on PyPy 3.10
+    "coveralls~=4.0 ; platform_python_implementation != 'PyPy'",
     "pyyaml~=6.0",
     "pytest-mypy~=1.0 ; platform_python_implementation != 'PyPy'",
     "types-PyYAML~=6.0",

@@ -1585,7 +1585,7 @@ source = { editable = "." }
 
 [package.dev-dependencies]
 dev = [
-    { name = "coveralls" },
+    { name = "coveralls", marker = "platform_python_implementation != 'PyPy'" },
     { name = "pycodestyle" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1601,7 +1601,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "coveralls", specifier = "~=4.0" },
+    { name = "coveralls", marker = "platform_python_implementation != 'PyPy'", specifier = "~=4.0" },
     { name = "pycodestyle", specifier = "~=2.10" },
     { name = "pytest", specifier = "~=9.0" },
     { name = "pytest-cov", specifier = "~=7.0" },
