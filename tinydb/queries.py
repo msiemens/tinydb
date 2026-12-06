@@ -488,6 +488,14 @@ class Query(QueryInstance):
 
         :param items: The list of items to check with
         """
+        # Materialize the items up front: a generator would be consumed by
+        # the first search, so later searches (e.g. after the query cache
+        # was cleared) would silently match nothing, and the result would
+        # even depend on the order documents are stored in. Copying a list
+        # also keeps the query from changing if the caller mutates the
+        # original list after building the query.
+        items = list(items)
+
         return self._generate_test(
             lambda value: value in items,
             ('one_of', self._path, freeze(items))
