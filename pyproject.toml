@@ -3,7 +3,7 @@ name = "tinydb"
 version = "4.9.0"
 description = "TinyDB is a tiny, document oriented database optimized for your happiness :)"
 authors = [{ name = "Markus Siemens", email = "markus@m-siemens.de" }]
-requires-python = ">=3.10,<4"
+requires-python = ">=3.11,<4"
 readme = "README.rst"
 license = "MIT"
 keywords = [
@@ -19,11 +19,11 @@ classifiers = [
     "Topic :: Database :: Database Engines/Servers",
     "Topic :: Utilities",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Python :: Implementation :: PyPy",
     "Operating System :: OS Independent",
@@ -43,8 +43,7 @@ dev = [
     "pytest-cov~=7.0",
     "pycodestyle~=2.10",
     "sphinx~=8.1",
-    # coveralls depends on pydantic-core, which can't be built on PyPy 3.10
-    "coveralls~=4.0 ; platform_python_implementation != 'PyPy'",
+    "coveralls~=4.0",
     "pyyaml~=6.0",
     "pytest-mypy~=1.0 ; platform_python_implementation != 'PyPy'",
     "types-PyYAML~=6.0",
