@@ -526,6 +526,10 @@ class Query(QueryInstance):
 
     def fragment(self, document: Mapping) -> QueryInstance:
         def test(value):
+            if not isinstance(value, Mapping):
+                # An empty fragment imposes no conditions on a resolved value.
+                return not document
+
             for key in document:
                 if key not in value or value[key] != document[key]:
                     return False
