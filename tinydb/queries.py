@@ -315,8 +315,16 @@ class Query(QueryInstance):
 
         :param rhs: The value to compare against
         """
+        def test(value):
+            try:
+                return value < rhs
+            except TypeError:
+                # Incomparable field value: skip the document, like the
+                # regex tests do for non-string values (see issue #667)
+                return False
+
         return self._generate_test(
-            lambda value: value < rhs,
+            test,
             ('<', self._path, rhs)
         )
 
@@ -328,8 +336,14 @@ class Query(QueryInstance):
 
         :param rhs: The value to compare against
         """
+        def test(value):
+            try:
+                return value <= rhs
+            except TypeError:
+                return False
+
         return self._generate_test(
-            lambda value: value <= rhs,
+            test,
             ('<=', self._path, rhs)
         )
 
@@ -341,8 +355,14 @@ class Query(QueryInstance):
 
         :param rhs: The value to compare against
         """
+        def test(value):
+            try:
+                return value > rhs
+            except TypeError:
+                return False
+
         return self._generate_test(
-            lambda value: value > rhs,
+            test,
             ('>', self._path, rhs)
         )
 
@@ -354,8 +374,14 @@ class Query(QueryInstance):
 
         :param rhs: The value to compare against
         """
+        def test(value):
+            try:
+                return value >= rhs
+            except TypeError:
+                return False
+
         return self._generate_test(
-            lambda value: value >= rhs,
+            test,
             ('>=', self._path, rhs)
         )
 
