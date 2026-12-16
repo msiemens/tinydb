@@ -5,6 +5,9 @@ on:
   pull_request:
     branches: [ master ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
 
@@ -31,17 +34,17 @@ jobs:
       UV_PYTHON: ${{ matrix.python-version }}
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
     - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
       with:
         python-version: ${{ matrix.python-version }}
         allow-prereleases: true
     - name: Set up uv
-      uses: astral-sh/setup-uv@v5
+      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
     - name: Install dependencies
       run: |
-        python -m pip install --upgrade pip
+        python -m pip install --upgrade pip==26.3.1
         uv sync --group dev
     - name: Run test suite
       run: |
@@ -53,7 +56,7 @@ jobs:
     - name: Verify dist package format
       run: |
         uv build
-        uv run --with twine twine check dist/*
+        uv run --with twine==7.0.0 twine check dist/*
       if: ${{ contains(matrix.python-version, '3.15') }}
     - name: Upload coverage result
       if: ${{ matrix.os != 'windows-latest' }}
@@ -70,7 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Install coveralls
-      run: pip3 install --upgrade coveralls
+      run: pip3 install coveralls==4.1.0
     - name: Finished
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
