@@ -108,6 +108,19 @@ def test_ge():
     assert hash(query)
 
 
+def test_comparison_skips_incomparable_values():
+    # A field value of an unexpected type must not raise and stop the
+    # whole search; the query skips the document instead, like the regex
+    # tests do for non-string values (see issue #667)
+    hostile = ({}, None, [1, 2], 'x')
+    for value in hostile:
+        doc = {'value': value}
+        assert not (Query().value < 1)(doc)
+        assert not (Query().value <= 1)(doc)
+        assert not (Query().value > 1)(doc)
+        assert not (Query().value >= 1)(doc)
+
+
 def test_or():
     query = (
             (Query().val1 == 1) |
