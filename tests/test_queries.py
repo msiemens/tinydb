@@ -551,6 +551,31 @@ def test_fragment_with_path():
     assert not query({'doc': {'a': 4, 'c': 'yes'}})
 
 
+@pytest.mark.parametrize('value', [None, 7, 'kind', ['kind']])
+def test_nonempty_fragment_skips_non_mappings(value):
+    query = Query().meta.fragment({'kind': 'paper'})
+    assert not query({'meta': value})
+
+
+def test_fragment_search_with_mixed_field_types(db):
+    db.insert_multiple([
+        {'meta': None},
+        {'meta': {'kind': 'report'}},
+        {'meta': {'kind': 'paper', 'year': 2026}},
+    ])
+
+    assert db.search(where('meta').fragment({'kind': 'paper'})) == [
+        {'meta': {'kind': 'paper', 'year': 2026}}
+    ]
+
+
+def test_empty_fragment_accepts_existing_field():
+    query = Query().meta.fragment({})
+    assert query({'meta': None})
+    assert query({'meta': {}})
+    assert not query({})
+
+
 def test_fragment_with_path_hash():
     fragment = {'a': 4}
     query_x = Query().x.fragment(fragment)
