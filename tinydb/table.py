@@ -591,6 +591,10 @@ class Table:
 
         # Perform the update operation for documents specified by a query
 
+        # Materialize the updates iterable so single-pass iterators (such as
+        # generators) can be evaluated against every document in the table.
+        update_rules = tuple(updates)
+
         # Collect affected doc_ids
         updated_ids = []
 
@@ -601,7 +605,7 @@ class Table:
             # result in an exception (RuntimeError: dictionary changed size
             # during iteration)
             for doc_id in list(table.keys()):
-                for fields, cond in updates:
+                for fields, cond in update_rules:
                     _cond = cast(QueryLike, cond)
 
                     # Pass through all documents to find documents matching the
