@@ -18,6 +18,7 @@ False
 
 import re
 from collections.abc import Mapping, Callable, Sequence
+from operator import ge, gt, le, lt
 from typing import Any, Union, Optional, NoReturn, Protocol
 
 from .utils import freeze
@@ -36,6 +37,17 @@ def _is_cacheable(cond: Any) -> bool:
     # A sub-query that is not cacheable has no hash to tell it apart from
     # other queries, so a query built on top of it can't be cached either
     return getattr(cond, 'is_cacheable', lambda: True)()
+
+
+def _compare(value: Any, rhs: Any, op: Callable[[Any, Any], bool]) -> bool:
+    # Incomparable field values, and custom ``__lt__``/``__le__``/``__gt__``/
+    # ``__ge__`` implementations that raise a ``TypeError``, skip the document
+    # instead of aborting the whole query, like the regex tests do for
+    # non-string values (see issue #667).
+    try:
+        return op(value, rhs)
+    except TypeError:
+        return False
 
 
 def _notest(_: Mapping) -> NoReturn:
@@ -315,16 +327,8 @@ class Query(QueryInstance):
 
         :param rhs: The value to compare against
         """
-        def test(value):
-            try:
-                return value < rhs
-            except TypeError:
-                # Incomparable field value: skip the document, like the
-                # regex tests do for non-string values (see issue #667)
-                return False
-
         return self._generate_test(
-            test,
+            lambda value: _compare(value, rhs, lt),
             ('<', self._path, rhs)
         )
 
@@ -336,14 +340,8 @@ class Query(QueryInstance):
 
         :param rhs: The value to compare against
         """
-        def test(value):
-            try:
-                return value <= rhs
-            except TypeError:
-                return False
-
         return self._generate_test(
-            test,
+            lambda value: _compare(value, rhs, le),
             ('<=', self._path, rhs)
         )
 
@@ -355,14 +353,8 @@ class Query(QueryInstance):
 
         :param rhs: The value to compare against
         """
-        def test(value):
-            try:
-                return value > rhs
-            except TypeError:
-                return False
-
         return self._generate_test(
-            test,
+            lambda value: _compare(value, rhs, gt),
             ('>', self._path, rhs)
         )
 
@@ -374,14 +366,8 @@ class Query(QueryInstance):
 
         :param rhs: The value to compare against
         """
-        def test(value):
-            try:
-                return value >= rhs
-            except TypeError:
-                return False
-
         return self._generate_test(
-            test,
+            lambda value: _compare(value, rhs, ge),
             ('>=', self._path, rhs)
         )
 

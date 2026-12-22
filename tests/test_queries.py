@@ -120,6 +120,22 @@ def test_comparison_skips_incomparable_values():
         assert not (Query().value > 1)(doc)
         assert not (Query().value >= 1)(doc)
 
+    # A negated comparison matches the document whose value could not be
+    # compared, because the comparison itself evaluates to False
+    assert (~(Query().value < 1))({'value': {}})
+    assert (~(Query().value < 1))({'value': 7})
+
+
+def test_comparison_skips_incomparable_values_in_search():
+    from tinydb import TinyDB
+    from tinydb.storages import MemoryStorage
+
+    db = TinyDB(storage=MemoryStorage)
+    db.insert_multiple([{'f1': {}}, {'f1': 7}, {'f1': None}, {'f1': 2}])
+
+    assert [d['f1'] for d in db.search(Query().f1 < 5)] == [2]
+    assert [d['f1'] for d in db.search(Query().f1 >= 5)] == [7]
+
 
 def test_or():
     query = (
