@@ -266,7 +266,7 @@ texinfo_documents = [
 # If true, do not generate a @detailmenu in the "Top" node's menu.
 # texinfo_no_detailmenu = False
 
-extlinks = {'issue': ('https://https://github.com/msiemens/tinydb/issues/%s',
+extlinks = {'issue': ('https://github.com/msiemens/tinydb/issues/%s',
                       'issue ')}
 
 sys.path.append(os.path.abspath('_themes'))
