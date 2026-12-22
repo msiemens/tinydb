@@ -14,12 +14,39 @@ extensions: Contributions to TinyDB are welcome! Here's how to get started:
 4. Send a pull request and bug the maintainer until it gets merged and
    published :)
 
+Development Setup
+*****************
+
+TinyDB requires Python 3.10 or newer. To work on it locally, clone your fork,
+create a virtual environment and install the package in editable mode::
+
+    $ git clone https://github.com/<your-username>/tinydb.git
+    $ cd tinydb
+    $ python -m venv .venv
+    $ source .venv/bin/activate    # Linux / macOS
+    $ .venv\Scripts\activate       # Windows
+    $ pip install -e .
+
+The test suite uses pytest and pytest-cov, and the documentation is built with
+Sphinx. Install them with::
+
+    $ pip install pytest pytest-cov sphinx
+
+Run the tests from the repository root::
+
+    $ pytest
+
+To check the documentation locally, build the HTML docs and open
+``docs/_build/html/index.html``::
+
+    $ sphinx-build -b html docs docs/_build/html
+
 Philosophy of TinyDB
 ********************
 
 TinyDB aims to be simple and fun to use. Therefore two key values are simplicity
 and elegance of interfaces and code. These values will contradict each other
-from time to time. In these cases , try using as little magic as possible.
+from time to time. In these cases, try using as little magic as possible.
 In any case don't forget documenting code that isn't clear at first glance.
 
 Code Conventions
