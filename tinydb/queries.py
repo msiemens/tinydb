@@ -461,14 +461,25 @@ class Query(QueryInstance):
             def test(value):
                 return is_sequence(value) and any(cond(e) for e in value)
 
+            hashval = (
+                ('any', self._path, freeze(cond))
+                if _is_cacheable(cond) else None
+            )
         else:
-            def test(value):
-                return is_sequence(value) and any(e in cond for e in value)
+            # Materialize the items up front: a generator would be consumed
+            # by the first search and mutating the caller's list would change
+            # the query while its hash stays the same. This mirrors one_of().
+            items = list(cond)
 
-        return self._generate_test(
-            lambda value: test(value),
-            ('any', self._path, freeze(cond)) if _is_cacheable(cond) else None
-        )
+            def test(value):
+                return is_sequence(value) and any(e in items for e in value)
+
+            hashval = (
+                ('any', self._path, freeze(items))
+                if _is_cacheable(cond) else None
+            )
+
+        return self._generate_test(lambda value: test(value), hashval)
 
     def all(self, cond: Union['QueryInstance', list[Any]]) -> QueryInstance:
         """
@@ -494,14 +505,23 @@ class Query(QueryInstance):
             def test(value):
                 return is_sequence(value) and all(cond(e) for e in value)
 
+            hashval = (
+                ('all', self._path, freeze(cond))
+                if _is_cacheable(cond) else None
+            )
         else:
-            def test(value):
-                return is_sequence(value) and all(e in value for e in cond)
+            # See any(): snapshot the items so the test and cache key agree.
+            items = list(cond)
 
-        return self._generate_test(
-            lambda value: test(value),
-            ('all', self._path, freeze(cond)) if _is_cacheable(cond) else None
-        )
+            def test(value):
+                return is_sequence(value) and all(e in value for e in items)
+
+            hashval = (
+                ('all', self._path, freeze(items))
+                if _is_cacheable(cond) else None
+            )
+
+        return self._generate_test(lambda value: test(value), hashval)
 
     def one_of(self, items: list[Any]) -> QueryInstance:
         """
