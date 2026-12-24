@@ -490,6 +490,34 @@ def test_one_of_list_not_affected_by_caller_mutation():
     assert not query({'key1': 'value 3'})
 
 
+def test_any_list_not_affected_by_caller_mutation():
+    items = ['don', 'jon']
+    query = Query().followers.any(items)
+    assert query({'followers': ['don']})
+    items.append('greg')
+    assert not query({'followers': ['greg']})
+
+
+def test_all_list_not_affected_by_caller_mutation():
+    items = ['don', 'john']
+    query = Query().followers.all(items)
+    assert query({'followers': ['don', 'john']})
+    items.append('greg')
+    assert query({'followers': ['don', 'john']})
+
+
+def test_any_generator_repeated_evaluation():
+    query = Query().key1.any(x for x in ['value 1', 'value 2'])
+    assert query({'key1': ['value 2']})
+    assert query({'key1': ['value 2']})
+
+
+def test_all_generator_repeated_evaluation():
+    query = Query().key1.all(x for x in ['value 1', 'value 2'])
+    assert not query({'key1': ['value 1']})
+    assert not query({'key1': ['value 1']})
+
+
 def test_hash():
     d = {
         Query().key1 == 2: True,
