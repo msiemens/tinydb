@@ -66,6 +66,9 @@ unreleased
   (see `issue 631 <https://github.com/msiemens/tinydb/issues/631>`_).
 - Fix: Correctly handle ``None`` values stored in ``LRUCache``
   (see `issue 632 <https://github.com/msiemens/tinydb/issues/632>`_).
+- Fix: Clear the query cache when an update fails, as storages that keep
+  their data in memory may retain a part of the changes
+  (see `issue 679 <https://github.com/msiemens/tinydb/issues/679>`_).
 - Improvement: Align documentation and type hints with the runtime
   behavior
   (see `issue 630 <https://github.com/msiemens/tinydb/issues/630>`_).

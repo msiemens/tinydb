@@ -898,6 +898,10 @@ class Table:
             self._storage.write(tables)
         except BaseException:
             self._next_id = None
+            # The updater may have changed documents in place before raising.
+            # Storages that keep their data in memory retain these changes, so
+            # cached query results may be outdated (see issue #679).
+            self.clear_cache()
             raise
 
         # Clear the query cache, as the table contents have changed
