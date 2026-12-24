@@ -108,6 +108,35 @@ def test_ge():
     assert hash(query)
 
 
+def test_comparison_skips_incomparable_values():
+    # A field value of an unexpected type must not raise and stop the
+    # whole search; the query skips the document instead, like the regex
+    # tests do for non-string values (see issue #667)
+    hostile = ({}, None, [1, 2], 'x')
+    for value in hostile:
+        doc = {'value': value}
+        assert not (Query().value < 1)(doc)
+        assert not (Query().value <= 1)(doc)
+        assert not (Query().value > 1)(doc)
+        assert not (Query().value >= 1)(doc)
+
+    # A negated comparison matches the document whose value could not be
+    # compared, because the comparison itself evaluates to False
+    assert (~(Query().value < 1))({'value': {}})
+    assert (~(Query().value < 1))({'value': 7})
+
+
+def test_comparison_skips_incomparable_values_in_search():
+    from tinydb import TinyDB
+    from tinydb.storages import MemoryStorage
+
+    db = TinyDB(storage=MemoryStorage)
+    db.insert_multiple([{'f1': {}}, {'f1': 7}, {'f1': None}, {'f1': 2}])
+
+    assert [d['f1'] for d in db.search(Query().f1 < 5)] == [2]
+    assert [d['f1'] for d in db.search(Query().f1 >= 5)] == [7]
+
+
 def test_or():
     query = (
             (Query().val1 == 1) |
