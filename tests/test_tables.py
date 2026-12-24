@@ -2,7 +2,8 @@ import re
 
 import pytest
 
-from tinydb import where
+from tinydb import TinyDB, where
+from tinydb.storages import MemoryStorage
 
 
 def test_next_id(db):
@@ -144,6 +145,27 @@ def test_one_of_generator_survives_cache_clear(db):
 
     table.insert({'val': 4})
     assert table.search(query) == [{'val': 1}, {'val': 2}]
+
+
+def test_query_cache_cleared_after_failed_update():
+    # With ``MemoryStorage`` documents are changed in place, so the changes
+    # made before an updater raises are kept. The query cache must not keep
+    # serving results from before the failed update (see issue #679).
+    db = TinyDB(storage=MemoryStorage)
+    db.insert_multiple([{'key': 'a', 'n': 1}, {'key': 'b', 'n': 1}])
+    query = where('n') == 2
+    assert db.search(query) == []
+
+    def change(doc):
+        if doc['key'] == 'b':
+            raise ValueError('stop')
+        doc['n'] = 2
+
+    with pytest.raises(ValueError):
+        db.update(change)
+
+    assert db.search(query) == [doc for doc in db.all() if doc['n'] == 2]
+    assert db.search(query) == [{'key': 'a', 'n': 2}]
 
 
 def test_zero_cache_size(db):
