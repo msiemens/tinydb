@@ -575,8 +575,13 @@ class Table:
         """
         Update all matching documents to have a given set of fields.
 
-        :returns: a list containing the updated document's ID
+        :param updates: an iterable of (fields or update function, condition)
+                        pairs, evaluated in order for each document
+        :returns: the document ID for each applied update
         """
+
+        # A one-shot iterable must be reusable for every document.
+        update_rules = tuple(updates)
 
         # Define the function that will perform the update
         def perform_update(fields, table, doc_id):
@@ -601,7 +606,7 @@ class Table:
             # result in an exception (RuntimeError: dictionary changed size
             # during iteration)
             for doc_id in list(table.keys()):
-                for fields, cond in updates:
+                for fields, cond in update_rules:
                     _cond = cast(QueryLike, cond)
 
                     # Pass through all documents to find documents matching the

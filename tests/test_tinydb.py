@@ -521,6 +521,22 @@ def test_update_multiple(db: TinyDB):
     assert db.count(where('int') == 4) == 1
 
 
+def test_update_multiple_with_generator(db: TinyDB):
+    updates = [
+        ({'int': 2}, where('char').one_of(['a', 'b'])),
+        ({'status': 'updated'}, where('int') == 2),
+    ]
+
+    updated_ids = db.update_multiple(update for update in updates)
+
+    assert updated_ids == [1, 1, 2, 2]
+    assert db.all() == [
+        {'int': 2, 'char': 'a', 'status': 'updated'},
+        {'int': 2, 'char': 'b', 'status': 'updated'},
+        {'int': 1, 'char': 'c'},
+    ]
+
+
 def test_update_multiple_operation(db: TinyDB):
     def increment(field):
         def transform(el):
