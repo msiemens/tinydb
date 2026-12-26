@@ -4,6 +4,7 @@ Utility functions.
 
 from collections import OrderedDict, abc
 from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import TypeVar, Generic, Union, Optional, TYPE_CHECKING, cast
 
 K = TypeVar('K')
@@ -147,6 +148,13 @@ class FrozenDict(dict):
         raise TypeError('object is immutable')
 
 
+@dataclass(frozen=True)
+class _FrozenTuple:
+    """Keep tuple arguments distinct from lists frozen into plain tuples."""
+
+    items: tuple
+
+
 def freeze(obj):
     """
     Freeze an object by making it immutable and thus hashable.
@@ -158,9 +166,7 @@ def freeze(obj):
         # Transform lists into tuples
         return tuple(freeze(el) for el in obj)
     elif isinstance(obj, tuple):
-        # Freeze tuple elements too, so a nested dict/list inside an
-        # already-tuple arg (e.g. Query.test's *args) is still hashable
-        return tuple(freeze(el) for el in obj)
+        return _FrozenTuple(tuple(freeze(el) for el in obj))
     elif isinstance(obj, set):
         # Transform sets into ``frozenset``s
         return frozenset(obj)
