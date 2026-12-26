@@ -7,6 +7,17 @@ import pytest
 from tinydb.queries import Query, where
 
 
+@pytest.mark.parametrize('tuple_first', [False, True])
+def test_search_distinguishes_list_and_tuple(db, tuple_first):
+    db.insert({'value': [1]})
+    queries = [where('value') == [1], where('value') == (1,)]
+    if tuple_first:
+        queries.reverse()
+
+    for query in queries:
+        assert db.search(query) == [doc for doc in db if query(doc)]
+
+
 def test_no_path():
     with pytest.raises(ValueError):
         _ = Query() == 2
