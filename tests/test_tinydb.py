@@ -538,6 +538,22 @@ def test_update_multiple_operation(db: TinyDB):
     assert db.count(where('int') == 2) == 2
 
 
+def test_update_multiple_generator(db: TinyDB):
+    # A generator of updates must apply to every matching document,
+    # not just the first one (see #676).
+    updates = (
+        (fields, cond)
+        for fields, cond in [
+            ({'int': 2}, where('char') == 'a'),
+            ({'int': 4}, where('char') == 'b'),
+        ]
+    )
+
+    assert db.update_multiple(updates) == [1, 2]
+    assert db.count(where('int') == 2) == 1
+    assert db.count(where('int') == 4) == 1
+
+
 def test_upsert(db: TinyDB):
     assert len(db) == 3
 

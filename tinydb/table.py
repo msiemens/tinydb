@@ -594,6 +594,11 @@ class Table:
         # Collect affected doc_ids
         updated_ids = []
 
+        # Materialize the updates first: they are iterated once per
+        # document below, so a one-shot iterable (e.g. a generator)
+        # would be exhausted after the first document.
+        updates = list(updates)
+
         def updater(table: dict):
             # We need to convert the keys iterator to a list because
             # we may remove entries from the ``table`` dict during
