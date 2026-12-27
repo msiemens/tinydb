@@ -5,6 +5,7 @@ import pytest
 
 from tinydb import TinyDB, where, Query
 from tinydb.middlewares import Middleware, CachingMiddleware
+from tinydb.operations import increment
 from tinydb.storages import MemoryStorage, JSONStorage
 from tinydb.table import Document
 
@@ -466,6 +467,20 @@ def test_doc_ids_invalid_are_skipped(db: TinyDB):
     doc = db.get(doc_id=1)
     assert doc is not None
     assert doc['int'] == 8
+
+
+def test_doc_ids_duplicates(db: TinyDB):
+    # A repeated ID (including one that only becomes a duplicate after
+    # coercion, like '1') must be applied once: a callable update would
+    # otherwise run twice, and remove() raised KeyError on the second
+    # removal of the same document.
+    assert db.update(increment('int'), doc_ids=[1, 1, '1']) == [1]
+    doc = db.get(doc_id=1)
+    assert doc is not None
+    assert doc['int'] == 2
+
+    assert db.remove(doc_ids=[1, 1, '1']) == [1]
+    assert db.get(doc_id=1) is None
 
 
 def test_doc_id_custom_class_coercion():
