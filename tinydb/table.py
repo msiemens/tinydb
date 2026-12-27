@@ -452,12 +452,29 @@ class Table:
             return None
 
     def _coerce_doc_ids(self, doc_ids: Iterable[Any]) -> list[Any]:
-        """Coerce IDs and drop any that are not valid document IDs."""
+        """Coerce IDs and drop any that are not valid document IDs.
+
+        Duplicate IDs are dropped too, keeping the first occurrence:
+        updating the same document twice would apply a callable update
+        (e.g. ``increment``) twice, and removing it twice raised
+        ``KeyError`` for the second removal.
+        """
         coerced = []
+        seen = set()
         for doc_id in doc_ids:
             converted = self._coerce_doc_id(doc_id)
-            if converted is not None:
-                coerced.append(converted)
+            if converted is None:
+                continue
+            try:
+                if converted in seen:
+                    continue
+                seen.add(converted)
+            except TypeError:
+                # Unhashable custom document ID class: fall back to a
+                # linear scan of the IDs collected so far.
+                if converted in coerced:
+                    continue
+            coerced.append(converted)
         return coerced
 
     def update(
