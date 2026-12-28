@@ -376,12 +376,9 @@ class Table:
             return self.document_class(raw_doc, coerced_id)
 
         elif doc_ids is not None:
-            # Filter the table by extracting out all those documents which
-            # have doc id specified in the doc_id list.
-
-            # Since document IDs will be unique, we make it a set to ensure
-            # constant time lookup
-            doc_ids_set = set(str(doc_id) for doc_id in doc_ids)
+            # Apply the same conversion as a single lookup before matching
+            # the string keys used by storage.
+            doc_ids_set = {str(key) for key in self._coerce_doc_ids(doc_ids)}
 
             # Now return the filtered documents in form of list
             return [
