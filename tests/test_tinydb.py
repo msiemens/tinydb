@@ -65,6 +65,28 @@ def test_insert_with_duplicate_doc_id(db: TinyDB):
         db.insert(Document({'int': 1, 'char': 'a'}, 1))
 
 
+def test_insert_with_invalid_doc_id(db: TinyDB):
+    # An ID that cannot be coerced to the document ID class (bool, float,
+    # None) must be rejected instead of being stored under a key like
+    # 'True' or '1.5' that no later read can convert back.
+    db.drop_tables()
+
+    for bad_id in (True, 1.5, None, 'not-an-id'):
+        with pytest.raises(ValueError):
+            db.insert(Document({'int': 1}, bad_id))
+
+        with pytest.raises(ValueError):
+            db.insert_multiple([Document({'int': 1}, bad_id)])
+
+    # Nothing was stored and the table is still readable
+    assert db.all() == []
+    assert db.insert({'int': 1}) == 1
+
+    # A string ID that coerces cleanly is accepted, like in get/update
+    assert db.insert(Document({'int': 2}, '12')) == 12
+    assert db.get(doc_id=12) == {'int': 2}
+
+
 def test_insert_multiple(db: TinyDB):
     db.drop_tables()
     assert not db.contains(where('int') == 1)
