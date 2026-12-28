@@ -981,3 +981,27 @@ def test_lambda_query():
     query.is_cacheable = lambda: False
     assert db.search(query) == [{'foo': 'bar'}]
     assert not db._query_cache
+
+
+def test_update_multiple_generator_memory_storage():
+    db = TinyDB(storage=MemoryStorage)
+    db.insert_multiple([{'done': False}, {'done': False}, {'done': False}])
+
+    rules = [({'done': True}, where('done') == False)]
+    updated_ids = db.update_multiple(rule for rule in rules)
+
+    assert updated_ids == [1, 2, 3]
+    assert db.all() == [{'done': True}, {'done': True}, {'done': True}]
+
+
+def test_update_multiple_generator_json_storage(tmpdir):
+    path = str(tmpdir.join('db.json'))
+    db = TinyDB(path)
+    db.insert_multiple([{'done': False}, {'done': False}])
+
+    rules = [({'done': True}, where('done') == False)]
+    updated_ids = db.update_multiple(rule for rule in rules)
+
+    assert updated_ids == [1, 2]
+    assert db.all() == [{'done': True}, {'done': True}]
+    db.close()
