@@ -484,6 +484,11 @@ True
 >>> db.get(doc_ids=[1, 2])
 [{...}, {...}]
 
+Both forms of ``get`` convert IDs using the table's ``document_id_class``.
+With the default integer IDs, ``get(doc_ids=['01', 1])`` returns the
+document with ID 1 once if it exists. A batch lookup skips invalid and
+missing IDs and returns matching documents in table order.
+
 Using ``doc_id``/``doc_ids`` instead of ``Query()`` again is slightly faster
 in operation.
 

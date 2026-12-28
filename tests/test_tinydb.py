@@ -498,6 +498,7 @@ def test_doc_id_custom_class_coercion():
     assert table._coerce_doc_id(True) is None
 
     # '1' is a valid hex id for document 1. 'a' is id 10, which is absent.
+    assert db.get(doc_ids=['0x1', 'zz']) == [{'n': 1}]
     assert db.update({'n': 2}, doc_ids=['1']) == [1]
     assert db.get(doc_id='1')['n'] == 2
     assert db.update({'n': 3}, doc_ids=['a', 'zz', 1.5, True]) == []
@@ -617,6 +618,21 @@ def test_get_ids(db: TinyDB):
 def test_get_multiple_ids(db: TinyDB):
     el = db.all()
     assert db.get(doc_ids=[x.doc_id for x in el]) == el
+
+
+@pytest.mark.parametrize('raw_id', ['01', '+1', ' 1 '])
+def test_get_multiple_ids_matches_single_lookup(db: TinyDB, raw_id: str):
+    doc = db.get(doc_id=raw_id)
+    assert doc is not None
+    assert doc.doc_id == 1
+    assert db.get(doc_ids=[raw_id]) == [doc]
+
+
+def test_get_multiple_ids_coerces_before_filtering(db: TinyDB):
+    # Skip invalid and absent IDs, keep table order and return each match once.
+    docs = db.get(doc_ids=['03', '01', 1, 'bad', 2.5, 99, None])
+    assert [doc.doc_id for doc in docs] == [1, 3]
+    assert db.get(doc_ids=[True, 1.0, False]) == []
 
 
 def test_get_invalid(db: TinyDB):
