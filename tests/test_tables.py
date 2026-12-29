@@ -130,6 +130,30 @@ def test_query_cache_with_uncacheable_subquery(db):
     assert len(table._query_cache) == 0
 
 
+@pytest.mark.parametrize('as_argument', [False, True])
+def test_query_test_with_uncacheable_subquery(db, as_argument):
+    table = db.table('users')
+    table.insert_multiple({'user': {'city': c}} for c in ('Rome', 'Paris'))
+
+    def matches(value, condition):
+        return condition(value)
+
+    def build(condition):
+        if as_argument:
+            return where('user').test(matches, condition)
+        return where('user').test(condition)
+
+    # The second search must not reuse the result of the first one.
+    for city in ('Rome', 'Paris'):
+        query = build(where('city').map(str.lower) == city.lower())
+        assert table.search(query) == [{'user': {'city': city}}]
+    assert not table._query_cache
+
+    cacheable = build(where('city') == 'Rome')
+    assert table.count(cacheable) == 1
+    assert cacheable in table._query_cache
+
+
 def test_one_of_generator_survives_cache_clear(db):
     table = db.table('table')
     table.insert({'val': 1})
