@@ -169,8 +169,9 @@ class TinyDB(TableBase):
         # to the storage thereby returning to the initial state with no tables.
         self.storage.write({})
 
-        # After that we need to remember to empty the ``_tables`` dict, so we'll
-        # create new table instances when a table is accessed again.
+        # Callers may still hold references to the dropped tables.
+        for table in self._tables.values():
+            table.clear_cache()
         self._tables.clear()
 
     def drop_table(self, name: str) -> None:
@@ -180,9 +181,9 @@ class TinyDB(TableBase):
         :param name: The name of the table to drop.
         """
 
-        # If the table is currently opened, we need to forget the table class
-        # instance
+        # Clear cached results even if the caller keeps the table object.
         if name in self._tables:
+            self._tables[name].clear_cache()
             del self._tables[name]
 
         data = self.storage.read()

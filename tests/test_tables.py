@@ -49,6 +49,26 @@ def test_multiple_tables(db):
     assert len(table3) == 0
 
 
+@pytest.mark.parametrize('drop_all', [False, True])
+def test_drop_clears_cached_results_on_retained_tables(db, drop_all):
+    orders = db.table('orders')
+    other = db.table('other')
+    paid = where('status') == 'paid'
+    for table in (orders, other):
+        table.insert({'status': 'paid'})
+        assert table.count(paid) == 1
+
+    if drop_all:
+        db.drop_tables()
+    else:
+        db.drop_table('orders')
+
+    assert orders.all() == []
+    assert orders.search(paid) == []
+    assert orders.count(paid) == 0
+    assert other.count(paid) == (0 if drop_all else 1)
+
+
 def test_caching(db):
     table1 = db.table('table1')
     table2 = db.table('table1')
