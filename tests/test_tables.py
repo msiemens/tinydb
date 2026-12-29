@@ -146,6 +146,18 @@ def test_one_of_generator_survives_cache_clear(db):
     assert table.search(query) == [{'val': 1}, {'val': 2}]
 
 
+def test_any_list_mutation_stays_consistent_with_query_cache(db):
+    table = db.table('table')
+    table.insert({'val': [3]})
+    allowed = [3]
+    query = where('val').any(allowed)
+
+    assert table.search(query) == [{'val': [3]}]
+    allowed.clear()
+    table.clear_cache()
+    assert table.search(query) == [{'val': [3]}]
+
+
 def test_zero_cache_size(db):
     table = db.table('table3', cache_size=0)
     query = where('int') == 1
