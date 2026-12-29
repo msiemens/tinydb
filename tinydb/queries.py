@@ -442,9 +442,16 @@ class Query(QueryInstance):
                      argument
         :param args: Additional arguments to pass to the test function
         """
+        # Uncacheable sub-queries compare equal. A query can be the test
+        # function itself or an argument passed to it.
+        cacheable = self.is_cacheable() and all(
+            not isinstance(arg, QueryInstance) or arg.is_cacheable()
+            for arg in (func, *args)
+        )
         return self._generate_test(
             lambda value: func(value, *args),
             ('test', self._path, func, tuple(freeze(arg) for arg in args))
+            if cacheable else None
         )
 
     def any(self, cond: Union[QueryInstance, list[Any]]) -> QueryInstance:
