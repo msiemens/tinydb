@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from tinydb import where
+from tinydb import Query, where
 
 
 def test_next_id(db):
@@ -88,6 +88,19 @@ def test_query_cache_fragment_with_different_paths(db):
     assert [d.doc_id for d in table.search(home)] == [1]
     assert [d.doc_id for d in table.search(work)] == [2]
     assert [d.doc_id for d in table.search(home)] == [1]
+
+
+def test_fragment_keeps_original_mapping(db):
+    criteria = {'char': 'a'}
+    query = Query().fragment(criteria)
+    criteria['char'] = 'b'
+
+    result = db.search(query)
+    # A fresh query for 'a' must never get a cached result for 'b'.
+    fresh = Query().fragment({'char': 'a'})
+    assert [d['char'] for d in db.search(fresh)] == ['a']
+    assert [d['char'] for d in result] == ['a']
+    assert [d['char'] for d in db.search(Query().fragment(criteria))] == ['b']
 
 
 def test_query_cache_with_mutable_callable(db):
