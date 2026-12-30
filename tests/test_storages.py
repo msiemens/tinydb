@@ -285,3 +285,62 @@ def test_json_invalid_mode_warning(tmpdir):
     path = str(tmpdir.join('test.db'))
     with pytest.warns(UserWarning, match='Using an `access_mode` other than'):
         JSONStorage(path, access_mode='w')
+
+
+def test_json_binary_mode(tmpdir):
+    # 'rb+' is an explicitly allowed access mode, so writing must work
+    path = str(tmpdir.join('test.db'))
+    db = TinyDB(path, storage=JSONStorage, access_mode='rb+')
+    db.insert({'a': 1})
+    assert db.get(where('a') == 1) == {'a': 1}
+    db.close()
+
+    # ... and the data written in binary mode is plain JSON on disk
+    db = TinyDB(path, storage=JSONStorage)
+    assert db.all() == [{'a': 1}]
+    db.close()
+
+
+def test_json_binary_mode_with_encoding(tmpdir):
+    path = str(tmpdir.join('test.db'))
+    storage = JSONStorage(
+        path, access_mode='rb+', encoding='utf-8', ensure_ascii=False,
+    )
+    storage.write({'_default': {'1': {'v': 'héllo'}}})
+    assert storage.read() == {'_default': {'1': {'v': 'héllo'}}}
+    storage.close()
+
+
+def test_json_binary_read_only(tmpdir):
+    path = str(tmpdir.join('test.db'))
+    db = TinyDB(path, storage=JSONStorage)
+    db.insert({'a': 1})
+    db.close()
+
+    db = TinyDB(path, storage=JSONStorage, access_mode='rb')
+    assert db.get(where('a') == 1) == {'a': 1}
+    with pytest.raises(IOError):
+        db.insert({'b': 2})
+    db.close()
+
+
+def test_json_write_truncates_before_fsync(tmpdir, monkeypatch):
+    # When the new contents are shorter, the file must already be
+    # truncated by the time it is fsynced, so a crash cannot resurrect
+    # the old tail behind the new contents
+    path = str(tmpdir.join('test.db'))
+    storage = JSONStorage(path)
+    storage.write({'_default': {'1': {'v': 'x' * 100}}})
+
+    sizes_at_fsync = []
+    real_fsync = os.fsync
+
+    def recording_fsync(fd):
+        sizes_at_fsync.append(os.path.getsize(path))
+        return real_fsync(fd)
+
+    monkeypatch.setattr(os, 'fsync', recording_fsync)
+    storage.write({'_default': {}})
+    storage.close()
+
+    assert sizes_at_fsync == [len('{"_default": {}}')]

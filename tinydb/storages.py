@@ -103,6 +103,7 @@ class JSONStorage(Storage):
         super().__init__()
 
         self._mode = access_mode
+        self._encoding = encoding
         self.kwargs = kwargs
 
         if access_mode not in ('r', 'rb', 'r+', 'rb+'):
@@ -116,8 +117,12 @@ class JSONStorage(Storage):
         if any([character in self._mode for character in ('+', 'w', 'a')]):  # any of the writing modes
             touch(path, create_dirs=create_dirs)
 
-        # Open the file for reading/writing
-        self._handle = open(path, mode=self._mode, encoding=encoding)
+        # Open the file for reading/writing. Binary modes don't accept an
+        # encoding argument; it is applied when (de)serializing instead.
+        if 'b' in self._mode:
+            self._handle = open(path, mode=self._mode)
+        else:
+            self._handle = open(path, mode=self._mode, encoding=encoding)
 
     def close(self) -> None:
         self._handle.close()
@@ -137,6 +142,8 @@ class JSONStorage(Storage):
             self._handle.seek(0)
 
             # Load the JSON contents of the file
+            if 'b' in self._mode and self._encoding is not None:
+                return json.loads(self._handle.read().decode(self._encoding))
             return json.load(self._handle)
 
     def write(self, data: dict[str, dict[str, Any]]):
@@ -145,6 +152,8 @@ class JSONStorage(Storage):
 
         # Serialize the database state using the user-provided arguments
         serialized = json.dumps(data, **self.kwargs)
+        if 'b' in self._mode:
+            serialized = serialized.encode(self._encoding or 'utf-8')
 
         # Write the serialized data to the file
         try:
@@ -152,13 +161,16 @@ class JSONStorage(Storage):
         except io.UnsupportedOperation:
             raise IOError('Cannot write to the database. Access mode is "{0}"'.format(self._mode))
 
+        # Remove data that is behind the new cursor in case the file has
+        # gotten shorter. This has to happen before flushing/fsyncing so
+        # the truncation is durable too: otherwise a crash after the fsync
+        # could resurrect the old tail behind the new, shorter contents
+        # and leave invalid JSON behind.
+        self._handle.truncate()
+
         # Ensure the file has been written
         self._handle.flush()
         os.fsync(self._handle.fileno())
-
-        # Remove data that is behind the new cursor in case the file has
-        # gotten shorter
-        self._handle.truncate()
 
 
 class MemoryStorage(Storage):
