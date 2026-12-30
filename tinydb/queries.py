@@ -537,6 +537,10 @@ class Query(QueryInstance):
         )
 
     def fragment(self, document: Mapping) -> QueryInstance:
+        # Keep the same field bindings as the cache key if the caller
+        # reuses the mapping for another query.
+        document = dict(document)
+
         def test(value):
             if not isinstance(value, Mapping):
                 # An empty fragment imposes no conditions on a resolved value.
