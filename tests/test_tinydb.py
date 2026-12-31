@@ -73,17 +73,27 @@ def test_insert_with_invalid_doc_id(db: TinyDB):
 
     for bad_id in (True, 1.5, None, 'not-an-id'):
         with pytest.raises(ValueError):
-            db.insert(Document({'int': 1}, bad_id))
+            db.insert(Document({'int': 1}, bad_id))  # type: ignore
 
         with pytest.raises(ValueError):
-            db.insert_multiple([Document({'int': 1}, bad_id)])
+            db.insert_multiple([Document({'int': 1}, bad_id)])  # type: ignore
 
     # Nothing was stored and the table is still readable
     assert db.all() == []
     assert db.insert({'int': 1}) == 1
 
+    # A string ID that coerces to an existing ID is a duplicate, not a
+    # silent replacement of the existing document
+    with pytest.raises(ValueError):
+        db.insert(Document({'int': 99}, '1'))  # type: ignore
+
+    with pytest.raises(ValueError):
+        db.insert_multiple([Document({'int': 99}, '1')])  # type: ignore
+
+    assert db.get(doc_id=1) == {'int': 1}
+
     # A string ID that coerces cleanly is accepted, like in get/update
-    assert db.insert(Document({'int': 2}, '12')) == 12
+    assert db.insert(Document({'int': 2}, '12')) == 12  # type: ignore
     assert db.get(doc_id=12) == {'int': 2}
 
 
