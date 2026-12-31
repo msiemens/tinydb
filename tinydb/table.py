@@ -151,8 +151,16 @@ class Table:
 
         # First, we get the document ID for the new document
         if isinstance(document, self.document_class):
-            # For a `Document` object we use the specified ID
-            doc_id = document.doc_id
+            # For a `Document` object we use the specified ID. Validate it
+            # the same way get/update/remove do: an ID that cannot be
+            # coerced (bool, float, None, ...) would be stored under a key
+            # like 'True' or '1.5' that no later read can convert back,
+            # corrupting the table.
+            doc_id = self._coerce_doc_id(document.doc_id)
+            if doc_id is None:
+                raise ValueError(
+                    f'Invalid document ID: {document.doc_id!r}'
+                )
 
             # We also reset the stored next ID so the next insert won't
             # re-use document IDs by accident when storing an old value
@@ -194,17 +202,24 @@ class Table:
                     raise ValueError('Document is not a Mapping')
 
                 if isinstance(document, self.document_class):
-                    # Check if document does not override an existing document
-                    if document.doc_id in table:
+                    # Validate the ID like insert() does, so an invalid
+                    # ID cannot be stored under an unreadable key
+                    doc_id = self._coerce_doc_id(document.doc_id)
+                    if doc_id is None:
                         raise ValueError(
-                            f'Document with ID {str(document.doc_id)} '
+                            f'Invalid document ID: {document.doc_id!r}'
+                        )
+
+                    # Check if document does not override an existing document
+                    if doc_id in table:
+                        raise ValueError(
+                            f'Document with ID {str(doc_id)} '
                             f'already exists'
                         )
 
                     # Store the doc_id, so we can return all document IDs
                     # later. Then save the document with its doc_id and
                     # skip the rest of the current loop
-                    doc_id = document.doc_id
                     doc_ids.append(doc_id)
                     table[doc_id] = dict(document)
                     # Same as insert(): don't reuse this ID for later
